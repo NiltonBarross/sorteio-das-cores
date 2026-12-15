@@ -651,7 +651,7 @@ function drawCard(result) {
     ${syncNotice()}
     ${namesEnabled ? (result?.name ? drawingJar(result.name) : colorEnvelope(result?.color)) : drawingJar(result?.color ? result : null)}
     <div class="draw-actions">
-      ${result?.color && (!namesEnabled || result.name) ? `<p>Sua cor é <strong>${escape(result.color.name)}</strong>. Separe 3 itens + 2 comidas!</p>${simulation ? button('Sortear de novo', 'sparkle', 'reset') : ''}` :
+      ${result?.color && (!namesEnabled || result.name) ? `<p>Sua cor é <strong>${escape(result.color.name)}</strong>. Separe 3 itens!</p>${simulation ? button('Sortear de novo', 'sparkle', 'reset') : ''}` :
         result ? button('Revelar minha amiga', 'sparkle', 'name', 'primary') :
         button(namesEnabled ? 'Abrir a carta da cor' : 'Sortear minha cor', 'sparkle', 'color', 'primary')}
     </div></section>`;
