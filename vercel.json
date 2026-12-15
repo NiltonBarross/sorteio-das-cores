@@ -4,7 +4,7 @@
   "buildCommand": "npm run build:vercel",
   "outputDirectory": "public",
   "regions": ["gru1"],
-  "rewrites": [{"source": "/api/rooms/:path*", "destination": "/api/rooms"}],
+  "rewrites": [{"source": "/api/rooms/:path*", "destination": "/api/rooms?roomPath=:path*"}],
   "headers": [{
     "source": "/(.*)",
     "headers": [
