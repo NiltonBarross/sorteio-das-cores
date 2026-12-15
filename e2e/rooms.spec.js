@@ -21,6 +21,7 @@ test('sala completa: quatro aparelhos, convites copiados novamente e cor no pape
     if (process.env.E2E_BASE_URL) writeFileSync('.openai/local-e2e-remote-room.json',JSON.stringify({id:session.id}));
     await admin.getByRole('button',{name:'Fechar',exact:true}).click();
     await admin.getByRole('button',{name:'Convidar',exact:true}).click();
+    await expect(admin.getByRole('heading',{name:'Convites individuais',exact:true})).toBeVisible({timeout:15000});
     const links = [];
     for (const name of ['Sara','Taiane','Larissa','Carla']) {
       await admin.getByRole('button',{name:`Copiar link de ${name}`,exact:true}).click();
