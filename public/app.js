@@ -178,7 +178,7 @@ function drawCard(result) {
     ${syncNotice()}
     ${namesEnabled ? (result?.name ? drawingJar(result.name) : colorEnvelope(result?.color)) : drawingJar(result?.color ? result : null)}
     <div class="draw-actions">
-      ${result?.color && (!namesEnabled || result.name) ? `<p>Sua cor é <strong>${escape(result.color.name)}</strong>. Separe 3 itens!</p>${simulation ? button('Sortear de novo', 'sparkle', 'reset') : ''}` :
+      ${result?.color && (!namesEnabled || result.name) ? `<p>Sua cor é <strong>${escape(result.color.name)}</strong>. Separe 3 itens + 1 comida!</p>${simulation ? button('Sortear de novo', 'sparkle', 'reset') : ''}` :
         result ? button('Revelar minha amiga', 'sparkle', 'name', 'primary') :
         button(namesEnabled ? 'Abrir a carta da cor' : 'Sortear minha cor', 'sparkle', 'color', 'primary')}
     </div></section>`;
@@ -254,8 +254,16 @@ function colors() {
 
 function gifts() {
   return `<section class="card gifts-card"><div class="section-head">${heading('O que presentear?', 'Escolha tudo na cor que você tirar.', 'gift')}</div>
-    <div class="gift-grid"><div class="gift">${icon('gift')}<div><strong>3 itens</strong><small>Presentinhos temáticos</small></div></div>
-    <div class="gift">${icon('cookie')}<div><strong>2 comidas</strong><small>Doces ou salgados</small></div></div></div></section>`;
+    <h3 class="gift-ideas-title">Ideias por cor</h3>
+    <ul class="gift-ideas">
+      <li><strong>Vermelho / Rosa:</strong> Chocolates e balas vermelhas/rosas, batom ou gloss, esmalte, meias, caneca, xuxinha de cetim ou vela aromática.</li>
+      <li><strong>Azul:</strong> Meias, copo ou garrafa, canetas, itens de autocuidado (máscara facial, hidratante com embalagem azul), doces ou balas azuis.</li>
+      <li><strong>Verde:</strong> Suculenta ou plantinha em vaso, chás, snacks ou bebidas verdes, caderno, nécessaire ou itens de casa/escritório.</li>
+      <li><strong>Amarelo / Laranja:</strong> Doces cítricos ou chocolates com embalagem amarela/laranja, meias, bloco de notas, porta-copos, itens de banho ou farmácia.</li>
+      <li><strong>Roxo / Lilás:</strong> Esmalte, sabonete ou espuma de banho, chocolates (como versões com embalagem roxa), chaveiro, meias ou itens de papelaria.</li>
+      <li><strong>Preto / Branco:</strong> Caneca, meia, fone ou cabo, itens de cozinha/mesa, chocolates, caderno ou meia-calça/acessório simples.</li>
+      <li><strong>Marrom:</strong> Chocolates ao leite/amargos, café ou biscoitos, itens em couro/madeira ou tons terrosos, caneca ou meias.</li>
+    </ul></section>`;
 }
 
 function render(focusAction) {
