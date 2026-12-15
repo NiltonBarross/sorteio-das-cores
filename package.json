@@ -1,0 +1,1 @@
+{"name":"amiga-secreta-das-cores","private":true,"type":"module","scripts":{"dev":"node dev.js","start":"node dev.js","build":"node build.js"}}

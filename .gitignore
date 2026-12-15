@@ -1,0 +1,4 @@
+dist/
+*.sqlite
+*.sqlite-*
+.openai/local*
