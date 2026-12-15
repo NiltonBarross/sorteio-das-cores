@@ -24,6 +24,8 @@ const $ = selector => document.querySelector(selector);
 const app = $('#app');
 const dialog = $('#dialog');
 const simulation = new URLSearchParams(location.search).get('modo') === 'simulacao';
+// Keep in sync with server.js. See README.md before re-enabling names.
+const NAME_DRAW_ENABLED = false;
 const defaultTitle = 'Amiga Secreta das Cores';
 const defaults = {
   title:defaultTitle, role:'admin', started:false, id:null,
@@ -95,6 +97,7 @@ function roomCard() {
     actions = button(self?.ready ? 'Desmarcar prontidão' : 'Estou pronta', 'check', 'ready', 'primary');
     note = self?.ready ? 'A sala vai atualizar quando a administradora iniciar.' : 'Marque quando estiver pronta para sortear.';
   } else if (room.started) {
+    actions = button('Links das participantes', 'link', 'invites');
     note = 'Cada participante abre seu próprio resultado na sala.';
   } else {
     actions = button('Convidar', 'mail', 'invites') + button('Iniciar sorteio', 'sparkle', 'start', 'primary', allReady ? '' : 'disabled');
@@ -140,8 +143,10 @@ function colorEnvelope(color) {
   </div>`;
 }
 
-function drawingJar(name) {
-  return `<div class="drawing-stage" data-phase="${name ? 'result' : 'idle'}">
+function drawingJar(result) {
+  const name = typeof result === 'string' ? result : null;
+  const color = result?.color;
+  return `<div class="drawing-stage" data-phase="${result ? 'result' : 'idle'}">
     <div class="jar-shadow" aria-hidden="true"></div>
     <div class="jar-rig" aria-hidden="true">
       <div class="jar-neck"></div>
@@ -155,9 +160,9 @@ function drawingJar(name) {
       </div></div>
     </div>
     <div class="paper-figure"><div class="paper-shape">
-      ${name ? `<div class="paper-result">
-        <p class="eyebrow">Você vai presentear</p>
-        <h3>${escape(name)}</h3>
+      ${result ? `<div class="paper-result">
+        <p class="eyebrow">${name ? 'Você vai presentear' : 'Sua cor'}</p>
+        <h3>${color ? `<span class="dot" style="--swatch:${escape(color.hex)}"></span>${escape(color.name)}` : escape(name)}</h3>
       </div>` : ''}
     </div>
     </div>
@@ -166,15 +171,16 @@ function drawingJar(name) {
 
 function drawCard(result) {
   const title = simulation ? 'Simulação do sorteio' : 'Seu sorteio';
-  const description = simulation ? 'Tire uma cor e descubra quem você vai presentear.' : 'Visível só para você.';
+  const namesEnabled = NAME_DRAW_ENABLED && (simulation || room.nameDrawEnabled);
+  const description = simulation ? (namesEnabled ? 'Tire uma cor e descubra quem você vai presentear.' : 'Misture o pote e descubra sua cor.') : 'Visível só para você.';
   return `<section class="card room-card">
     <div class="section-head">${heading(title, description, simulation ? 'sparkle' : 'lock', true)}</div>
     ${syncNotice()}
-    ${result?.name ? drawingJar(result.name) : colorEnvelope(result?.color)}
+    ${namesEnabled ? (result?.name ? drawingJar(result.name) : colorEnvelope(result?.color)) : drawingJar(result?.color ? result : null)}
     <div class="draw-actions">
-      ${result?.name ? `<p>Sua cor é <strong>${escape(result.color.name)}</strong>. Separe 3 itens + 2 comidas!</p>${simulation ? button('Sortear de novo', 'sparkle', 'reset') : ''}` :
+      ${result?.color && (!namesEnabled || result.name) ? `<p>Sua cor é <strong>${escape(result.color.name)}</strong>. Separe 3 itens + 2 comidas!</p>${simulation ? button('Sortear de novo', 'sparkle', 'reset') : ''}` :
         result ? button('Revelar minha amiga', 'sparkle', 'name', 'primary') :
-        button('Abrir a carta da cor', 'mail', 'color', 'primary')}
+        button(namesEnabled ? 'Abrir a carta da cor' : 'Sortear minha cor', 'sparkle', 'color', 'primary')}
     </div></section>`;
 }
 
@@ -184,12 +190,13 @@ function renderSimulation() {
 
 async function animateDraw(target, action) {
   const card = target.closest('.room-card');
+  const envelope = NAME_DRAW_ENABLED && (simulation || room.nameDrawEnabled) && action === 'color';
   if (action === 'name') {
     card.querySelector('.drawing-stage').outerHTML = drawingJar();
   }
   const stage = card.querySelector('.drawing-stage');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const steps = action === 'color' ? [['color-opening','Abrindo a carta…',1040]] : [
+  const steps = envelope ? [['color-opening','Abrindo a carta…',1040]] : [
     ['mixing','Misturando os papéis…',1180],
     ['opening','Desenroscando a tampa…',960],
     ['flying','O papelzinho saiu…',660],
@@ -197,7 +204,7 @@ async function animateDraw(target, action) {
     ['unfolding','Desamassando o papel…',1120]
   ];
   if (reducedMotion) {
-    stage.dataset.phase = action === 'color' ? 'color-opening' : 'unfolding';
+    stage.dataset.phase = envelope ? 'color-opening' : 'unfolding';
     return;
   }
   for (const [phase, status, duration] of steps) {
@@ -209,6 +216,7 @@ async function animateDraw(target, action) {
 
 async function simulateDraw(target, action) {
   if (busy || !['color', 'name', 'reset'].includes(action)) return;
+  if (action === 'name' && !NAME_DRAW_ENABLED) return;
   busy = true;
   target.disabled = true;
   try {
@@ -416,14 +424,21 @@ function validateDraft(values) {
   if (new Set(people).size !== people.length || new Set(colors).size !== colors.length || new Set(values.colors.map(color => color.hex)).size !== colors.length) throw new Error('Use nomes e tons diferentes.');
 }
 
-function showInvites() {
+async function showInvites() {
   if (!room.id) {
     editor('new',room,true);
     return;
   }
-  openDialog('Convites individuais','Envie cada link em particular. Ele só pode ser usado uma vez.',
-    `<div class="fields">${room.people.map(person => `<div class="invite-row"><strong>${escape(person.name)}</strong>
-    ${person.invite ? button('Copiar link','link','invite-link','outline',`data-id="${escape(person.id)}" aria-label="Copiar link de ${escape(person.name)}"`) : '<span class="pill ready">Convite aceito</span>'}</div>`).join('')}</div>`);
+  try {
+    room = await request(session.id,session.token,'invites','POST');
+    render();
+  } catch (error) {
+    toast(error.message);
+    return;
+  }
+  openDialog('Convites individuais','Copie quantas vezes precisar e envie cada link em particular. A participante pode usar o mesmo link para voltar à sala.',
+    `<div class="fields">${room.people.map(person => `<div class="invite-row"><div class="invite-person"><strong>${escape(person.name)}</strong>
+    ${person.joined ? '<span class="pill ready">Já entrou</span>' : ''}</div>${button('Copiar link','link','invite-link','outline',`data-id="${escape(person.id)}" aria-label="Copiar link de ${escape(person.name)}"`)}</div>`).join('')}</div>`);
 }
 
 function showAccess() {
@@ -510,7 +525,7 @@ document.addEventListener('click',async event => {
   if (action === 'new') editor('new',room.id ? defaults : room);
   if (action === 'people' || action === 'colors') editor(action,room);
   if (action === 'close') dialog.close();
-  if (action === 'invites') showInvites();
+  if (action === 'invites') await showInvites();
   if (action === 'access') showAccess();
   if (action === 'exit') {
     localStorage.removeItem(sessionKey);
@@ -520,7 +535,7 @@ document.addEventListener('click',async event => {
   if (action === 'invite-link') {
     const person = room.people.find(person => person.id === id);
     if (person?.invite) await copy(link('convite',room.id,person.invite));
-    else toast('Este convite já foi aceito.');
+    else toast('Abra novamente os convites para atualizar o link.');
   }
   if (action === 'personal-link' && session) await copy(link('acesso',session.id,session.token));
   if (!['ready','start','color','name'].includes(action) || !session || busy) return;
@@ -537,7 +552,7 @@ document.addEventListener('click',async event => {
     room = updated;
     setSyncInterrupted(false);
     const shouldRestoreFocus = hadFocus && (document.activeElement === target || document.activeElement === document.body);
-    render(shouldRestoreFocus ? (action === 'color' ? 'name' : action) : undefined);
+    render(shouldRestoreFocus ? (action === 'color' && NAME_DRAW_ENABLED && room.nameDrawEnabled ? 'name' : action) : undefined);
   } catch(error) {
     if (session !== current) return;
     toast(error.message);

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run build:vercel",
+  "outputDirectory": "public",
+  "regions": ["gru1"],
+  "rewrites": [{"source": "/api/rooms/:path*", "destination": "/api/rooms"}],
+  "headers": [{
+    "source": "/(.*)",
+    "headers": [
+      {"key": "Referrer-Policy", "value": "no-referrer"},
+      {"key": "X-Content-Type-Options", "value": "nosniff"}
+    ]
+  }]
+}

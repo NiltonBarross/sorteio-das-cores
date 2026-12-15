@@ -1,26 +1,52 @@
 # Clube das Cores
 
-Site de amiga secreta das cores, com criação de sala, convites individuais, confirmação de prontidão e revelação animada. A carta revela a cor e o pote revela o nome. A paleta e as participantes iniciais podem ser alteradas em **Nova sala**.
+Sorteio de cores com salas compartilhadas, convites individuais reutilizáveis, confirmação de prontidão e revelação animada. O pote mistura os papéis, a tampa abre e o papel sai e desamassa mostrando **a cor**. Cada participante recebe uma cor diferente e vê apenas seu próprio resultado.
 
-## Abrir a simulação offline
+## Sorteio de nomes desativado
 
-Abra `simulacao-clube-das-cores.html` em um navegador. O arquivo inclui os estilos, a imagem e as animações, e funciona sem servidor.
+O sorteio de nomes está **oculto e desativado no frontend e na API**. Novas salas não geram destinatárias. A animação da carta e o fluxo de nomes continuam no código para permitir reativação futura.
 
-## Rodar o site completo no computador
+Para reativar, altere `NAME_DRAW_ENABLED` para `true` em **server.js e public/app.js**, execute `npm run build`, teste os dois passos e publique novamente. Crie uma **nova sala**: salas criadas com nomes desativados permanecem somente com cores. Não force essa opção em salas já iniciadas, pois elas não possuem destinatárias sorteadas. A simulação offline é regenerada automaticamente pelo build.
 
-1. Extraia o ZIP e instale o **Node.js 24** se precisar.
-2. Abra um terminal na pasta `clube-das-cores`.
-3. Rode `npm start`.
-4. Abra [http://localhost:3000](http://localhost:3000). Para a simulação, use [http://localhost:3000/?modo=simulacao](http://localhost:3000/?modo=simulacao).
+## Convites e conexão entre aparelhos
 
-O projeto usa o SQLite integrado ao Node.js e não tem dependências npm para instalar. A primeira execução cria `rooms.sqlite` com base na migração em `migrations/`. O ZIP inclui o esquema do banco e inicia com dados de sala vazios.
+1. A administradora cria a sala e guarda seu link de administração em **Meu acesso de administração**.
+2. Em **Convidar**, copie e envie o link de cada participante em particular. **Copiar link pode ser usado quantas vezes for necessário**, inclusive depois que ela entrou.
+3. Cada convite pode ser reaberto em outro aparelho, sem invalidar o acesso anterior. Ele dá acesso à mesma participante e ao mesmo resultado; mantenha-o privado.
+4. Todas entram e marcam **Estou pronta**. A administradora inicia e cada uma usa **Sortear minha cor**.
+5. Depois do início, a administradora ainda pode acessar **Links das participantes** para reenviar os convites.
 
-Para usar o sistema com participantes em outros aparelhos, hospede o site completo em um endereço HTTPS acessível a todas e configure o acesso à hospedagem. O endereço `localhost` serve para testar no próprio computador.
+A sala sincroniza a cada 2,2 segundos enquanto a página está visível. A prontidão, os acessos e os resultados ficam no servidor. Fechar e reabrir a página ou trocar de aparelho não refaz o sorteio. Para salas antigas, abrir os convites restaura links reutilizáveis sem desconectar os acessos existentes.
 
-## Arquivos
+## Rodar no computador
 
-- `public/` tem o HTML, o JavaScript, o CSS e a imagem usados pelo site.
-- `dev.js`, `server.js` e `migrations/` implementam o servidor local, a API e a persistência.
-- `build.js` gera `dist/server/index.js` com `npm run build`. O Worker incluído usa Cloudflare D1 com o vínculo `DB`.
-- `.openai/hosting.json` registra a configuração original do Codex Sites. Caso publique como outro projeto, use a identidade e a configuração desse projeto.
-- `auditorias/` reúne os relatórios do Impeccable, incluindo a rodada mais recente.
+Use Node.js 24:
+
+```sh
+npm ci
+npm start
+```
+
+Abra `http://localhost:3000`. Para outros aparelhos na mesma rede, use `http://IP-DO-PC:3000` **também no PC antes de copiar os convites**, para que os links contenham o IP acessível. O servidor escuta em `0.0.0.0`; permita o Node.js no firewall. O banco SQLite local (`rooms.sqlite`) é criado pela migração e não vai para o Git.
+
+## Publicação na Vercel
+
+O projeto está preparado para importar este repositório na Vercel, com Node.js 24, `npm run build:vercel`, saída estática em `public/` e API em `api/rooms.js`. `vercel.json` configura as rotas e a região São Paulo (`gru1`).
+
+As salas publicadas usam um **Vercel Blob privado**, conectado ao projeto por `BLOB_READ_WRITE_TOKEN`. A variável fica apenas no servidor e nunca deve entrar no Git. Configure-a nos ambientes de produção e preview antes de publicar. O SQLite local e o banco da Vercel são independentes: salas locais não são migradas automaticamente.
+
+O adaptador `lib/blob-store.js` lê o estado atual sem cache e usa ETags em gravações condicionais para impedir que duas participantes sobrescrevam alterações simultâneas. A API não entrega os arquivos privados do armazenamento ao navegador. Uso do Blob e das funções segue a franquia e os limites do plano Vercel contratado.
+
+Para testar sem servidor nem conexão entre aparelhos, abra `simulacao-clube-das-cores.html` ou `/?modo=simulacao`. A simulação usa resultados ilustrativos e permite repetir.
+
+## Validação e arquivos
+
+- `npm test`: convites reutilizáveis, entradas simultâneas, prontidão, cores exclusivas, bloqueio de nomes e compatibilidade com convites antigos.
+- `npm run test:e2e`: fluxo no Chrome com quatro sessões independentes, cópia repetida de links, resultado persistente e capturas desktop/mobile. Requer Google Chrome instalado. Para testar uma publicação, defina `E2E_BASE_URL` com a URL do site.
+- `npm run build`: atualiza a simulação offline e gera o Worker legado em `dist/server/index.js`.
+- `public/`: interface, estilos, imagem e animações.
+- `server.js`: regras compartilhadas entre a API Vercel, o servidor local e o Worker legado.
+- `dev.js` e `migrations/`: servidor local e SQLite.
+- `api/rooms.js`, `lib/blob-store.js` e `vercel.json`: hospedagem Vercel e persistência compartilhada.
+- `.openai/hosting.json`: configuração histórica do Codex Sites; não é usada pela Vercel.
+- `auditorias/`: relatórios históricos do Impeccable; podem descrever o fluxo anterior.

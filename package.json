@@ -1,1 +1,25 @@
-{"name":"amiga-secreta-das-cores","private":true,"type":"module","scripts":{"dev":"node dev.js","start":"node dev.js","build":"node build.js"}}
+{
+  "name": "amiga-secreta-das-cores",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "node dev.js",
+    "start": "node dev.js",
+    "build": "node scripts/build-offline.js && node build.js",
+    "build:vercel": "node scripts/build-offline.js",
+    "test": "node --test test/*.test.js",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@vercel/blob": "^2.9.0"
+  },
+  "overrides": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
+  }
+}

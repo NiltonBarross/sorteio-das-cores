@@ -1,5 +1,7 @@
 const pathToken = /^[a-f0-9]{32}$/;
 const accessToken = /^[a-f0-9]{64}$/;
+// Keep in sync with public/app.js. Re-enable only for newly created rooms.
+const NAME_DRAW_ENABLED = false;
 const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 const random = size => hex(crypto.getRandomValues(new Uint8Array(size)));
 const hash = async value => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))));
@@ -66,14 +68,15 @@ function configure(room, input) {
 function view(room, role, self) {
   return {
     id:room.id, title:room.title, colors:room.colors, started:room.started, role,
+    nameDrawEnabled:NAME_DRAW_ENABLED && room.nameDrawEnabled === true,
     people:room.people.map(({id, name, ready, credential, phase, invite}) => ({
       id,name,ready,joined:Boolean(credential),
-      ...(role === 'admin' ? {invite:credential ? null : invite} : {}),
+      ...(role === 'admin' ? {invite:invite ?? null} : {}),
       ...(role === 'participant' && self.id === id && room.started ? {phase} : {})
     })),
     ...(self ? {self:self.id, result:self.phase ? {
       color:self.result.color,
-      ...(self.phase >= 2 ? {name:room.people.find(person => person.id === self.result.recipient).name} : {})
+      ...(NAME_DRAW_ENABLED && room.nameDrawEnabled && self.phase >= 2 ? {name:room.people.find(person => person.id === self.result.recipient).name} : {})
     } : null} : {})
   };
 }
@@ -92,7 +95,7 @@ export async function api(request, db, canCreate) {
     if (url.pathname === '/api/rooms' && method === 'POST') {
       if (!canCreate) throw new RequestError('Entre como administradora para criar a sala.', 403);
       const admin = random(32);
-      const room = {id:random(16), admin:await hash(admin), people:[], started:false};
+      const room = {id:random(16), admin:await hash(admin), people:[], started:false, nameDrawEnabled:NAME_DRAW_ENABLED};
       configure(room, await readBody(request.clone()));
       await db.insert(room);
       return response({credential:admin, room:view(room,'admin')}, 201);
@@ -106,21 +109,26 @@ export async function api(request, db, canCreate) {
       if (!saved) throw new RequestError('Sala indisponível.', 404);
       const room = JSON.parse(saved.state);
       const isAdmin = digest === room.admin;
-      const self = room.people.find(person => digest === person.credential);
-      const invited = !isAdmin && !self ? room.people.find(person => person.invite === token && !person.credential) : undefined;
+      const self = room.people.find(person => digest === person.credential || digest === person.accessCredential);
+      const invited = !isAdmin && !self ? room.people.find(person => person.invite === token) : undefined;
       const role = isAdmin ? 'admin' : 'participant';
       let credential;
       if (action === 'claim' && method === 'POST' && invited) {
-        credential = random(32);
-        invited.credential = await hash(credential);
-        delete invited.invite;
+        credential = invited.access || random(32);
+        invited.access = credential;
+        const credentialHash = await hash(credential);
+        if (!invited.credential) invited.credential = credentialHash;
+        else invited.accessCredential = credentialHash;
       } else {
         if (!isAdmin && !self) {
           if (invited && action === 'invite' && method === 'GET') return response({name:invited.name, title:room.title});
-          throw new RequestError('Este acesso está inválido ou já foi usado.', 401);
+          throw new RequestError('Este acesso está inválido. Peça seu link à administradora.', 401);
         }
         if (!action && method === 'GET') return response(view(room,role,self));
-        if (!action && method === 'PATCH' && isAdmin && !room.started) {
+        if (action === 'invites' && method === 'POST' && isAdmin) {
+          // Also restores reusable invitations for rooms created by the old version.
+          for (const person of room.people) person.invite ||= random(32);
+        } else if (!action && method === 'PATCH' && isAdmin && !room.started) {
           configure(room, await readBody(request.clone()));
         } else if (action === 'ready' && method === 'POST' && self && !room.started) {
           const body = await readBody(request.clone());
@@ -129,14 +137,17 @@ export async function api(request, db, canCreate) {
         } else if (action === 'start' && method === 'POST' && isAdmin && !room.started) {
           if (room.people.some(person => !person.ready)) throw new RequestError('Aguarde todas as participantes marcarem como prontas.', 409);
           let recipients;
-          do { recipients = shuffled(room.people); }
-          while (recipients.some((person, index) => person.id === room.people[index].id));
+          if (NAME_DRAW_ENABLED && room.nameDrawEnabled) {
+            do { recipients = shuffled(room.people); }
+            while (recipients.some((person, index) => person.id === room.people[index].id));
+          }
           const colors = shuffled(room.colors);
           room.people.forEach((person,index) => {
-            person.result = {color:colors[index], recipient:recipients[index].id};
+            person.result = {color:colors[index], ...(recipients ? {recipient:recipients[index].id} : {})};
           });
           room.started = true;
         } else if ((action === 'color' || action === 'name') && method === 'POST' && self && room.started) {
+          if (action === 'name' && !(NAME_DRAW_ENABLED && room.nameDrawEnabled)) throw new RequestError('O sorteio de nomes está desativado.', 403);
           if (action === 'name' && self.phase < 1) throw new RequestError('Abra primeiro o papel da cor.', 409);
           self.phase = Math.max(self.phase, action === 'color' ? 1 : 2);
         } else {
